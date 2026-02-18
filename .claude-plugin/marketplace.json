@@ -25,6 +25,13 @@
       "description": "MVP prototype to validate Feature Harness pure plugin approach - tests MCP access, artifact context, and autonomy",
       "version": "0.1.0",
       "keywords": ["mvp", "testing", "validation", "feature-harness", "mcp", "linear", "playwright"]
+    },
+    {
+      "name": "design-system",
+      "source": "./design-system",
+      "description": "Create, audit, and build against design system guidelines. Manages a multi-brand guidelines library and generates visual showcases.",
+      "version": "0.1.0",
+      "keywords": ["design-system", "guidelines", "tokens", "audit", "showcase", "figma", "theming", "brand"]
     }
   ]
 }

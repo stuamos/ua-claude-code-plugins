@@ -4,7 +4,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Repository Overview
 
-This is a Claude Code plugin marketplace repository containing custom plugins for the Universal Agents team. The primary plugin is `prototype-mode`, which creates a safe prototyping environment for frontend UI/UX development with mock data.
+This is a Claude Code plugin marketplace repository containing custom plugins for the Universal Agents team. Plugins include `feature-harness` for autonomous feature development, `prototype-mode` for safe frontend prototyping, and `design-system` for design system guidelines management and visual showcases.
 
 ## Architecture
 
@@ -88,6 +88,44 @@ version: 0.1.0
 ```
 
 ## Available Plugins
+
+### design-system Plugin
+
+**Purpose**: Create, audit, and build against design system guidelines. Manages a multi-brand guidelines library and generates visual showcases.
+
+### Core Components
+
+**3 Agents**:
+1. `guidelines-creator` - Token extraction and guidelines generation
+2. `design-auditor` - Guidelines compliance checking
+3. `component-builder` - Guidelines-driven component generation
+
+**4 Commands**:
+1. `/design-system:setup` - Set up design system in a project
+2. `/design-system:create-guidelines` - Extract tokens and create guidelines
+3. `/design-system:audit` - Audit codebase against active guidelines
+4. `/design-system:build` - Build showcase pages
+
+**3 Skills**:
+1. `guidelines-format` - Figma Make canonical format reference and decision trees
+2. `extraction-methods` - Token extraction via Playwright, Figma MCP, Tokens Studio
+3. `one-pager-showcase` - Showcase component structure and theme.css pattern
+
+**MCP Servers**:
+- Playwright MCP - Browser-based token extraction
+- Figma MCP - Figma file integration
+- Context7 MCP - Documentation lookups
+
+### Workflow
+
+```
+1. /design-system:setup              → Initialize design system in project
+2. /design-system:create-guidelines  → Extract tokens, generate guidelines
+3. /design-system:audit              → Check code against guidelines
+4. /design-system:build              → Build visual showcase
+```
+
+---
 
 ### feature-harness Plugin
 
