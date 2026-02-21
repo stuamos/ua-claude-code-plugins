@@ -117,8 +117,8 @@ Then add `@import "./themes/[brand].css";` to `showcase/src/globals.css` (after 
 
 ### Rules for Theme Files
 
-- Use **oklch** colour format (matches shadcn/ui v4 convention)
-- Include `[data-radix-popper-content-wrapper]` selector to scope popups/dropdowns
+- Use **oklch** colour format (matches shadcn-vue / shadcn/ui v4 convention)
+- Include `[data-radix-popper-content-wrapper]` selector to scope popups/dropdowns (used by both radix-ui and reka-ui)
 - Include `:is(.dark *)` variant for dark mode overrides
 - **NEVER modify** `themes/default.css` — it's the fallback
 - **NEVER modify** the `@theme inline` bridge in `globals.css` — it maps CSS vars to Tailwind utilities

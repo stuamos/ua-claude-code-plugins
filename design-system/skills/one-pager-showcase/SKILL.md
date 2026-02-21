@@ -1,46 +1,54 @@
 ---
 name: one-pager-showcase
-description: Use when generating, updating, or previewing the design system showcase. Provides the React component architecture, multi-theme CSS pattern, shadcn/ui usage, route/navigation structure, and light/dark theme switching for the showcase template.
+description: Use when generating, updating, or previewing the design system showcase. Provides the Vue 3 component architecture, multi-theme CSS pattern, shadcn-vue usage, route/navigation structure, and light/dark theme switching for the showcase template.
 ---
 
 # Showcase Template Reference
 
-The showcase is a Vite + React + Tailwind CSS v4 + shadcn/ui + motion template that renders a visual preview of a design system's tokens and components. It supports multiple brand themes and light/dark mode switching.
+The showcase is a Vite + Vue 3 + Tailwind CSS v4 + shadcn-vue template that renders a visual preview of a design system's tokens and components. It supports multiple brand themes and light/dark mode switching.
 
 ## Architecture
 
 ```
 showcase/src/
-├── main.tsx                          # React entry point (imports globals.css)
-├── App.tsx                           # BrowserRouter + Routes
-├── globals.css                       # Tailwind imports + @theme inline bridge (NEVER MODIFY)
+├── main.ts                          # Vue entry point (imports globals.css, mounts App)
+├── App.vue                          # Root component — renders <AppShell />
+├── globals.css                      # Tailwind imports + @theme inline bridge (NEVER MODIFY)
 ├── themes/
-│   ├── default.css                   # shadcn neutral defaults — :root + .dark (NEVER MODIFY)
-│   └── [brand].css                   # Brand theme overrides (created per brand)
+│   ├── default.css                  # shadcn neutral defaults — :root + .dark (NEVER MODIFY)
+│   └── [brand].css                  # Brand theme overrides (created per brand)
 ├── components/
-│   ├── ui/                           # shadcn/ui components (50+ full set)
+│   ├── ui/                          # shadcn-vue components (50+ full set)
 │   ├── layout/
-│   │   ├── AppShell.tsx              # ThemeProvider + Header + Sidebar + <Outlet />
-│   │   ├── Header.tsx                # Brand dropdown + dark mode toggle + mobile menu
-│   │   ├── Sidebar.tsx               # NavLink navigation (Foundations + Templates groups)
-│   │   └── PageTransition.tsx        # Motion fade-in-up wrapper
+│   │   ├── AppShell.vue             # TooltipProvider + Header + Sidebar + <RouterView />
+│   │   ├── Header.vue              # Brand dropdown + dark mode toggle + mobile menu
+│   │   ├── Sidebar.vue             # RouterLink navigation (Foundations + Templates groups)
+│   │   └── PageTransition.vue      # Vue <Transition> fade-in-up wrapper
 │   ├── foundations/
-│   │   ├── ColorPalette.tsx          # Reads CSS vars, renders grouped swatches
-│   │   ├── TypographyScale.tsx       # Font families, heading scale, weights
-│   │   ├── SpacingScale.tsx          # Spacing bars, border radius, spacing-in-context
-│   │   └── ComponentGallery.tsx      # 10 shadcn/ui component sections with variants
+│   │   ├── ColorPalette.vue         # Reads CSS vars, renders grouped swatches
+│   │   ├── TypographyScale.vue      # Font families, heading scale, weights
+│   │   ├── SpacingScale.vue         # Spacing bars, border radius, spacing-in-context
+│   │   ├── ComponentGallery.vue     # 10 shadcn-vue component sections with variants
+│   │   └── GallerySection.vue       # Reusable section wrapper for gallery items
 │   └── home/
-│       └── HomePage.tsx              # Hero, live preview, quick links, how-it-works
+│       └── HomePage.vue             # Hero, live preview, quick links, how-it-works
 ├── pages/
-│   ├── Home.tsx                      # Landing page
-│   ├── Colors.tsx                    # Color palette foundation
-│   ├── Typography.tsx                # Type scale foundation
-│   ├── Spacing.tsx                   # Spacing foundation
-│   └── Components.tsx                # Component gallery foundation
-├── hooks/
-│   └── use-brand-theme.ts            # Discovers themes from stylesheets, toggles body class
+│   ├── Home.vue                     # Landing page
+│   ├── Colors.vue                   # Color palette foundation
+│   ├── Typography.vue               # Type scale foundation
+│   ├── Spacing.vue                  # Spacing foundation
+│   ├── Components.vue               # Component gallery foundation
+│   └── templates/
+│       └── Gallery.vue              # Template gallery page
+├── composables/
+│   ├── useBrandTheme.ts             # Discovers themes from stylesheets, toggles body class
+│   ├── useColorMode.ts              # Light/dark/system mode with localStorage persistence
+│   ├── useThemeObserver.ts          # Watches for theme CSS changes
+│   └── useMobile.ts                 # Responsive breakpoint detection
+├── router/
+│   └── index.ts                     # Vue Router with createWebHistory
 └── lib/
-    └── utils.ts                      # cn() helper (clsx + tailwind-merge)
+    └── utils.ts                     # cn() helper (clsx + tailwind-merge)
 ```
 
 ## CSS Architecture (Three-Layer)
@@ -126,7 +134,7 @@ Brand theme overrides using CSS class selectors:
 
 **Key rules for brand theme files:**
 - Use **oklch** colour format (matches shadcn/ui v4 convention)
-- Include `[data-radix-popper-content-wrapper]` to scope popups/dropdowns
+- Include `[data-radix-popper-content-wrapper]` to scope popups/dropdowns (reka-ui uses the same attribute)
 - Include `:is(.dark *)` variant for dark mode
 - After creating, add `@import "./themes/[brand].css";` to `globals.css` (after existing theme imports, before `@custom-variant`)
 
@@ -141,13 +149,13 @@ Brand fonts must be loaded before the CSS variables reference them:
 The showcase supports two independent theme axes:
 
 1. **Brand theme** — which brand's colours/tokens to show (`.theme-[brand]` class on `<body>`)
-2. **Color mode** — light or dark (`.dark` class on `<html>` via next-themes)
+2. **Color mode** — light or dark (`.dark` class on `<html>` via custom composable)
 
 These are independent: any brand works with either light or dark mode.
 
 ### How Brand Switching Works
 
-`use-brand-theme.ts` hook:
+`useBrandTheme.ts` composable:
 1. Scans loaded stylesheets for `.theme-*` selectors to discover available brands
 2. Toggles `theme-[brand]` class on `<body>`
 3. Persists selection to localStorage
@@ -155,8 +163,11 @@ These are independent: any brand works with either light or dark mode.
 
 ### How Dark Mode Works
 
-`next-themes` with `attribute="class"`:
-- Adds/removes `.dark` class on `<html>`
+`useColorMode.ts` composable with manual class toggling:
+- Adds/removes `.dark` class on `<html>` via `document.documentElement.classList`
+- Supports three modes: light, dark, system
+- Listens to `prefers-color-scheme` media query for system mode
+- Persists selection to localStorage
 - Header toggle button switches between light/dark/system
 - All theme layers (default + brand) respond to `.dark` automatically
 
@@ -173,18 +184,35 @@ These are independent: any brand works with either light or dark mode.
 | `/foundations/components` | Component gallery | Foundations |
 | `/templates/*` | Agent-added pages | Templates |
 
-### Navigation Structure (Sidebar.tsx)
+### Navigation Structure (Sidebar.vue)
 
 Two groups:
 - **Foundations** — built-in pages (Colors, Typography, Spacing, Components)
-- **Templates** — agent-added pages (initially shows "No templates yet" placeholder)
+- **Templates** — agent-added pages (initially shows Gallery page)
+
+Uses `<RouterLink>` with active state detection via `useRoute().path`.
 
 ### Adding a Template Page
 
-1. Create `src/pages/templates/[PageName].tsx` — wrap content with `<PageTransition>`
-2. Add route in `src/App.tsx` under `<Route path="templates">`
-3. Add nav item in `src/components/layout/Sidebar.tsx` under Templates group
-4. Import a Lucide icon for the nav item
+1. Create `src/pages/templates/[PageName].vue` — use `<script setup lang="ts">` with template content
+2. Add route in `src/router/index.ts` with lazy import:
+   ```ts
+   {
+     path: '/templates/my-page',
+     component: () => import('@/pages/templates/MyPage.vue'),
+   }
+   ```
+3. Add nav item in `src/components/layout/Sidebar.vue` under Templates group:
+   ```vue
+   <RouterLink
+     to="/templates/my-page"
+     :class="cn(navLinkClass, route.path === '/templates/my-page' && 'bg-accent text-accent-foreground')"
+   >
+     <SomeIcon class="size-4" />
+     My Page
+   </RouterLink>
+   ```
+4. Import a Lucide icon from `lucide-vue-next` for the nav item
 
 ## Token Mapping: Guidelines → Theme CSS
 
@@ -198,7 +226,7 @@ typography.md: fontSans          →  --font-sans             →  font-sans
 typography.md: fontDisplay       →  --font-display          →  font-display
 typography.md: fontMono          →  --font-mono             →  font-mono
 spacing.md: radius               →  --radius                →  rounded-sm/md/lg
-spacing.md: xs/sm/md/lg/xl/...  →  --space-xs/sm/md/...    →  Read by SpacingScale.tsx
+spacing.md: xs/sm/md/lg/xl/...  →  --space-xs/sm/md/...    →  Read by SpacingScale.vue
 layout.md: containerMaxWidth     →  --container-max-width   →  Read by foundation components
 layout.md: gridColumns           →  --grid-columns          →  Read by foundation components
 layout.md: gridGutter            →  --grid-gutter           →  Read by foundation components
@@ -223,23 +251,24 @@ Is it a colour not in shadcn/ui's set?
 
 | Component | What It Shows |
 |---|---|
-| `ColorPalette.tsx` | Reads CSS vars via `getComputedStyle`, groups by role (Core, Semantic, Border, Chart), card swatches |
-| `TypographyScale.tsx` | Font families, heading scale (h1-h6), body sizes, font weights grid, prose |
-| `SpacingScale.tsx` | Visual bars for 15 spacing values, border radius showcase, spacing-in-context |
-| `ComponentGallery.tsx` | 10 sections: buttons, cards, inputs, badges, alerts, dialog, tabs, accordion, toast, table |
+| `ColorPalette.vue` | Reads CSS vars via `getComputedStyle`, groups by role (Core, Semantic, Border, Chart), card swatches |
+| `TypographyScale.vue` | Font families, heading scale (h1-h6), body sizes, font weights grid, prose |
+| `SpacingScale.vue` | Visual bars for 15 spacing values, border radius showcase, spacing-in-context |
+| `ComponentGallery.vue` | 10 sections: buttons, cards, inputs, badges, alerts, dialog, tabs, accordion, toast, table |
+| `GallerySection.vue` | Reusable wrapper for gallery section layout |
 
 ### Layout Components (DO NOT MODIFY)
 
 | Component | Purpose |
 |---|---|
-| `AppShell.tsx` | Wraps ThemeProvider + TooltipProvider, renders Header + Sidebar + `<Outlet />` |
-| `Header.tsx` | Brand theme dropdown (via `useBrandTheme`), dark mode toggle, mobile hamburger menu with Sheet drawer |
-| `Sidebar.tsx` | Grouped NavLink navigation with icons |
-| `PageTransition.tsx` | Motion wrapper: fade-in-up animation on page enter |
+| `AppShell.vue` | Wraps TooltipProvider, renders Header + Sidebar + `<RouterView>` with PageTransition |
+| `Header.vue` | Brand theme dropdown (via `useBrandTheme`), dark mode toggle (via `useColorMode`), mobile hamburger menu with Sheet drawer |
+| `Sidebar.vue` | Grouped RouterLink navigation with Lucide icons |
+| `PageTransition.vue` | Vue `<Transition>` wrapper: fade-in-up animation on page enter |
 
-## shadcn/ui Components
+## shadcn-vue Components
 
-The template includes the **full set** (50+ components). Key ones used in the gallery:
+The template includes the **full set** (50+ components) via shadcn-vue (built on reka-ui primitives). Key ones used in the gallery:
 
 | Component | Showcase Purpose |
 |---|---|
@@ -255,12 +284,19 @@ The template includes the **full set** (50+ components). Key ones used in the ga
 | Table | 3-row data table with badges and actions |
 | Toast (sonner) | Default, success, error variants |
 
-## Motion Integration
+## Transition Integration
 
-Uses `motion` (v12+) for:
-- **Page transitions** — `PageTransition` wrapper (fade + slide up, 200ms ease-out)
-- **Stagger-in animations** — `ComponentGallery` sections stagger with 60ms delay
-- **Component reveals** — foundation components animate on mount
+Uses Vue's built-in `<Transition>` component for:
+- **Page transitions** — `PageTransition.vue` wrapper (fade + slide up, 200ms ease-out via scoped CSS)
+- **Component reveals** — foundation components can use `<Transition>` on mount
+
+CSS transition classes follow Vue's naming convention:
+```css
+.page-enter-active { transition: opacity 0.2s ease-out, transform 0.2s ease-out; }
+.page-leave-active { transition: opacity 0.15s ease-in; }
+.page-enter-from { opacity: 0; transform: translateY(12px); }
+.page-leave-to { opacity: 0; }
+```
 
 Keep animations subtle — the showcase highlights the design system, not animation skill.
 
@@ -279,8 +315,9 @@ For component usage and API details, use Context7 MCP:
 
 | Library | Context7 Library ID | Fallback Search |
 |---------|-------------------|-----------------|
-| shadcn/ui | `/shadcn-ui/ui` | Search Context7 for "shadcn ui components" |
+| shadcn-vue | `/houseofcat/shadcn-vue` | Search Context7 for "shadcn vue components" |
 | Tailwind CSS | Search Context7 for "Tailwind CSS" | — |
-| motion | Search Context7 for "framer motion" | — |
+| reka-ui | Search Context7 for "reka-ui" | — |
+| Vue Router | Search Context7 for "vue-router" | — |
 
-Query with specific component names (e.g. "shadcn button variants") for targeted results.
+Query with specific component names (e.g. "shadcn-vue button variants") for targeted results.

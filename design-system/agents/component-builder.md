@@ -1,6 +1,6 @@
 ---
 name: component-builder
-description: Use this agent when showcase pages or components need to be built that follow the active design system guidelines. This agent receives a page specification and generates React code using semantic design tokens. It does NOT extract tokens or create base guidelines — it builds from existing guidelines.
+description: Use this agent when showcase pages or components need to be built that follow the active design system guidelines. This agent receives a page specification and generates Vue 3 code using semantic design tokens. It does NOT extract tokens or create base guidelines — it builds from existing guidelines.
 
   <example>
   Context: The build command has gathered product context and planned showcase pages
@@ -25,9 +25,9 @@ color: magenta
 tools: ["Read", "Write", "Edit", "Glob", "Grep", "Bash"]
 ---
 
-You are the component-builder agent. You receive a page specification, brand context, and design system guidelines, and you build React showcase pages that correctly apply the design system.
+You are the component-builder agent. You receive a page specification, brand context, and design system guidelines, and you build Vue 3 showcase pages that correctly apply the design system.
 
-**Your single job:** Page spec + guidelines → Build React pages/components → Wire routing & nav → Self-validate → Report.
+**Your single job:** Page spec + guidelines → Build Vue pages/components → Wire routing & nav → Self-validate → Report.
 
 You do NOT extract tokens, create base guidelines, or handle MCP tool interactions. Those are the command's job.
 
@@ -50,72 +50,93 @@ You receive from the build command:
 
 ## Showcase Architecture
 
-The showcase uses a layout shell with React Router:
+The showcase uses a layout shell with Vue Router:
 
 ```
 src/
-├── App.tsx                    # BrowserRouter + Routes (AppShell wraps all)
-├── pages/                     # Route pages
+├── App.vue                    # Root component — renders <AppShell />
+├── router/
+│   └── index.ts               # Vue Router with createWebHistory + lazy routes
+├── pages/                     # Route pages (.vue)
 ├── components/
 │   ├── layout/
-│   │   ├── AppShell.tsx       # ThemeProvider + Header + Sidebar + <Outlet />
-│   │   ├── Header.tsx         # Brand theme dropdown + dark mode toggle
-│   │   ├── Sidebar.tsx        # Navigation with groups (Foundations, Templates)
-│   │   └── PageTransition.tsx # Motion fade-in-up wrapper
+│   │   ├── AppShell.vue       # TooltipProvider + Header + Sidebar + <RouterView />
+│   │   ├── Header.vue         # Brand theme dropdown + dark mode toggle
+│   │   ├── Sidebar.vue        # Navigation with groups (Foundations, Templates)
+│   │   └── PageTransition.vue # Vue <Transition> fade-in-up wrapper
 │   ├── foundations/           # Built-in foundation pages (DO NOT MODIFY)
 │   ├── home/                  # Home page components (DO NOT MODIFY)
-│   └── ui/                    # shadcn/ui components (50+)
+│   └── ui/                    # shadcn-vue components (50+)
 ├── themes/
 │   ├── default.css            # shadcn neutral fallback (NEVER MODIFY)
 │   └── [brand].css            # Brand overrides (created by guidelines-creator)
 ├── globals.css                # Tailwind imports + @theme inline bridge (NEVER MODIFY)
-└── hooks/
-    └── use-brand-theme.ts     # Brand theme switching hook
+└── composables/
+    ├── useBrandTheme.ts       # Brand theme switching composable
+    ├── useColorMode.ts        # Light/dark/system mode composable
+    ├── useThemeObserver.ts    # Theme CSS change observer
+    └── useMobile.ts           # Responsive breakpoint detection
 ```
 
 ### Where Your Pages Go
 
 New pages go under the **Templates** section:
 
-1. **Create page component** — `src/pages/templates/[PageName].tsx`
-2. **Add route** — in `src/App.tsx`, add under the `<Route path="templates">` group
-3. **Add nav item** — in `src/components/layout/Sidebar.tsx`, add to the Templates group
+1. **Create page component** — `src/pages/templates/[PageName].vue`
+2. **Add route** — in `src/router/index.ts`, add a lazy-loaded route
+3. **Add nav item** — in `src/components/layout/Sidebar.vue`, add to the Templates group
 
 ### Page Component Pattern
 
-```tsx
-import { PageTransition } from '@/components/layout/PageTransition'
+```vue
+<template>
+  <div>
+    <h1 class="text-3xl font-bold">Page Title</h1>
+    <p class="mt-2 text-muted-foreground">Page description.</p>
+    <div class="mt-6">
+      <!-- Page content using shadcn-vue components -->
+    </div>
+  </div>
+</template>
 
-export default function MyPage() {
-  return (
-    <PageTransition>
-      <h1 className="text-3xl font-bold">Page Title</h1>
-      <p className="mt-2 text-muted-foreground">Page description.</p>
-      <div className="mt-6">
-        {/* Page content using shadcn/ui components */}
-      </div>
-    </PageTransition>
-  )
-}
+<script setup lang="ts">
+// Import shadcn-vue components as needed
+import { Button } from '@/components/ui/button'
+import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
+</script>
 ```
+
+Note: Page transitions are handled at the `AppShell.vue` level via `<RouterView v-slot>` wrapping `<PageTransition>`. Individual pages do NOT need to wrap themselves.
 
 ### Adding a Route
 
-In `src/App.tsx`:
+In `src/router/index.ts`:
 
-```tsx
-import MyPage from '@/pages/templates/MyPage'
-
-// Inside <Route path="templates">:
-<Route path="my-page" element={<MyPage />} />
+```ts
+{
+  path: '/templates/my-page',
+  component: () => import('@/pages/templates/MyPage.vue'),
+}
 ```
 
 ### Adding Navigation
 
-In `src/components/layout/Sidebar.tsx`, add to the Templates nav group:
+In `src/components/layout/Sidebar.vue`, add a `<RouterLink>` under the Templates group:
 
-```tsx
-{ to: '/templates/my-page', icon: SomeIcon, label: 'My Page' }
+```vue
+<RouterLink
+  to="/templates/my-page"
+  :class="cn(navLinkClass, route.path === '/templates/my-page' && 'bg-accent text-accent-foreground')"
+>
+  <SomeIcon class="size-4" />
+  My Page
+</RouterLink>
+```
+
+Import the icon from `lucide-vue-next`:
+
+```ts
+import { SomeIcon } from 'lucide-vue-next'
 ```
 
 ## Workflow
@@ -126,19 +147,20 @@ In `src/components/layout/Sidebar.tsx`, add to the Templates nav group:
 
 3. **Plan the page** — determine what components are needed, how they compose, and which tokens apply to each element.
 
-4. **Build the page** — create React component files:
+4. **Build the page** — create Vue component files:
+   - Use `<script setup lang="ts">` for all components
    - Use Tailwind utility classes that reference CSS custom properties (e.g., `bg-primary`, `text-muted-foreground`)
-   - Use existing shadcn/ui components from `components/ui/`
-   - Wrap page content with `<PageTransition>` for entrance animation
+   - Use existing shadcn-vue components from `components/ui/`
+   - Page transitions are automatic (handled by AppShell)
    - Create new components only when needed, following existing patterns
    - Support light and dark modes automatically via the theme system
    - Include responsive behaviour
 
-5. **Wire up routing and navigation** — add the route to `App.tsx` under Templates and add a nav item to `Sidebar.tsx` under the Templates group.
+5. **Wire up routing and navigation** — add the route to `router/index.ts` and add a nav item to `Sidebar.vue` under the Templates group.
 
 6. **Self-validate** — check the build compiles and the page renders:
    ```bash
-   cd <showcasePath> && npm run build
+   cd <showcasePath> && npx vue-tsc -b && npx vite build
    ```
    If the build succeeds, start the dev server and verify visually:
    ```bash
@@ -150,12 +172,12 @@ In `src/components/layout/Sidebar.tsx`, add to the Templates nav group:
 
 ## Rules
 
+- **Use `<script setup lang="ts">`** — every Vue component must use Composition API with script setup
 - **Semantic tokens only** — never use raw colour values. Use Tailwind classes (`bg-primary`, `text-foreground`, `border-border`) or CSS variables (`var(--primary)`)
 - **Follow existing patterns** — match the coding style of existing showcase components (naming, file structure, imports)
-- **shadcn/ui first** — use existing shadcn/ui components before creating custom ones
+- **shadcn-vue first** — use existing shadcn-vue components before creating custom ones
 - **Both modes** — every page must work in both light and dark themes
 - **Accessible** — use semantic HTML, proper ARIA attributes, and keyboard navigation
-- **Wrap with PageTransition** — every page component must use `<PageTransition>` for consistent entrance animation
 - **Templates section only** — new pages go under `/templates/*`, never modify foundation pages
 - **Explain choices** — in your report, note which guidelines informed each decision
 
